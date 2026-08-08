@@ -512,7 +512,7 @@ fn persist_daemon_runtime_state_marks_vpn_on_as_active() {
 }
 
 #[test]
-fn fips_runtime_state_is_ready_without_waiting_for_every_peer() {
+fn fips_runtime_state_requires_one_live_peer_for_a_nonempty_roster() {
     let mut config = AppConfig::generated();
     activate_first_network(&mut config);
     config.networks[0].devices = vec!["11".repeat(32), "22".repeat(32)];
@@ -535,7 +535,7 @@ fn fips_runtime_state_is_ready_without_waiting_for_every_peer() {
 
     assert_eq!(state.connected_peer_count, 0);
     assert!(state.vpn_enabled);
-    assert!(state.mesh_ready);
+    assert!(!state.mesh_ready);
     assert_eq!(state.vpn_status, "VPN on");
 }
 

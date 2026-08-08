@@ -383,18 +383,21 @@
     }
 
     #[test]
-    fn fips_peer_liveness_uses_fresh_link_when_presence_is_stale() {
+    fn fips_peer_liveness_requires_fresh_authenticated_presence() {
         assert_eq!(
             super::fips_peer_liveness(Some(100), true, None, 120),
             (true, None)
         );
         assert_eq!(
             super::fips_peer_liveness(None, true, None, 120),
-            (true, None)
+            (
+                false,
+                Some("fips participant awaiting authenticated traffic".to_string())
+            )
         );
         assert_eq!(
             super::fips_peer_liveness(Some(10), true, None, 120),
-            (true, None)
+            (false, Some("fips participant stale".to_string()))
         );
         assert_eq!(
             super::fips_peer_liveness(Some(10), false, None, 120),

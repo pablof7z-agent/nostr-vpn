@@ -19,9 +19,6 @@ fn fips_peer_liveness(
     if fips_peer_presence_fresh(last_seen_at, now) {
         return (true, None);
     }
-    if link_connected {
-        return (true, None);
-    }
     if fips_peer_presence_stale(last_seen_at, now) {
         return (
             false,
@@ -30,7 +27,13 @@ fn fips_peer_liveness(
     }
     (
         false,
-        peer_error.or_else(|| Some("fips link pending".to_string())),
+        peer_error.or_else(|| {
+            Some(if link_connected {
+                "fips participant awaiting authenticated traffic".to_string()
+            } else {
+                "fips link pending".to_string()
+            })
+        }),
     )
 }
 

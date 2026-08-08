@@ -430,7 +430,7 @@ pub(crate) fn build_daemon_runtime_state(input: DaemonRuntimeStateInput<'_>) -> 
             .filter(|status| status.connected)
             .count()
     };
-    let mesh_ready = vpn_active;
+    let mesh_ready = vpn_active && (expected_peers == 0 || connected_peer_count > 0);
     let health = build_health_issues(app, vpn_active, mesh_ready, network, port_mapping, &peers);
     let (open_file_descriptor_count, open_file_descriptor_types) =
         open_file_descriptor_snapshot().unzip();

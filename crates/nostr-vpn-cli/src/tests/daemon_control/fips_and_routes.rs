@@ -143,6 +143,7 @@ fn fips_runtime_state_counts_direct_roster_and_other_peers() {
     });
 
     assert_eq!(state.connected_peer_count, 2);
+    assert!(state.mesh_ready);
     assert_eq!(state.fips_direct_roster_peer_count, 1);
     assert_eq!(state.fips_other_peer_count, 1);
     let rekey_peer = state
