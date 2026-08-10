@@ -127,7 +127,9 @@ fn refuse_foreign_macos_resolver_file(path: &Path, expected: &str) -> std::io::R
         ));
     }
     let current = std::fs::read(path)?;
-    if current == expected.as_bytes() {
+    if current == expected.as_bytes()
+        || legacy_macos_split_dns_resolver_contents_owned(path, &current)
+    {
         Ok(())
     } else {
         Err(std::io::Error::new(
@@ -138,6 +140,25 @@ fn refuse_foreign_macos_resolver_file(path: &Path, expected: &str) -> std::io::R
             ),
         ))
     }
+}
+
+fn legacy_macos_split_dns_resolver_contents_owned(path: &Path, contents: &[u8]) -> bool {
+    if path.file_name().and_then(std::ffi::OsStr::to_str) != Some("nvpn") {
+        return false;
+    }
+    let Ok(contents) = std::str::from_utf8(contents) else {
+        return false;
+    };
+    let mut lines = contents.lines();
+    if lines.next() != Some("nameserver 127.0.0.1") {
+        return false;
+    }
+    let Some(port) = lines.next().and_then(|line| line.strip_prefix("port ")) else {
+        return false;
+    };
+    port.parse::<u16>().is_ok_and(|port| port != 0)
+        && lines.next() == Some("options timeout:1 attempts:1")
+        && lines.next().is_none()
 }
 
 fn macos_resolver_contents_owned(path: &Path, contents: &[u8]) -> bool {
@@ -323,6 +344,40 @@ mod tests {
             Path::new("/etc/resolver/foreign"),
             magic.as_bytes()
         ));
+    }
+
+    #[test]
+    fn legacy_split_dns_resolver_is_migrated_but_foreign_files_are_preserved() {
+        let directory = std::env::temp_dir().join(format!(
+            "nvpn-macos-resolver-migration-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir(&directory).expect("temporary resolver directory");
+        let path = directory.join("nvpn");
+        let legacy = b"nameserver 127.0.0.1\nport 54810\noptions timeout:1 attempts:1\n";
+        assert!(legacy_macos_split_dns_resolver_contents_owned(
+            &path, legacy
+        ));
+        assert!(!legacy_macos_split_dns_resolver_contents_owned(
+            Path::new("/etc/resolver/foreign"),
+            legacy
+        ));
+        assert!(!legacy_macos_split_dns_resolver_contents_owned(
+            &path,
+            b"nameserver 127.0.0.1\nport 0\noptions timeout:1 attempts:1\n"
+        ));
+
+        std::fs::write(&path, legacy).expect("legacy resolver");
+        let expected = macos_magic_dns_resolver_config();
+        write_macos_resolver_atomically(&path, &expected).expect("migrate legacy resolver");
+        assert_eq!(
+            std::fs::read(&path).expect("migrated resolver"),
+            expected.as_bytes()
+        );
+        std::fs::remove_file(&path).expect("remove migrated resolver");
+        std::fs::remove_dir(directory).expect("remove temporary resolver directory");
     }
 
     #[test]
